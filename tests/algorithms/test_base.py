@@ -85,6 +85,37 @@ def test_make_data_loader_batch_size():
             base.make_data_loader(trans, batch_size=larger_bs)
 
 
+@pytest.mark.parametrize("dict_obs", [False, True])
+def test_make_data_loader_with_minimal_transitions(dict_obs: bool) -> None:
+    """Collate observations and actions from transitions without successor states."""
+    values = np.arange(6).reshape(3, 2)
+    obs: types.Observation = values
+    if dict_obs:
+        obs = types.DictObs({"position": values, "direction": np.arange(len(values))})
+    acts = np.array([0, 1, 0])
+    infos = np.array([{"left": True}, {}, {"right": False}])
+    transitions = types.TransitionsMinimal(obs=obs, acts=acts, infos=infos)
+
+    loader = base.make_data_loader(
+        transitions,
+        batch_size=len(transitions),
+        data_loader_kwargs={"shuffle": False},
+    )
+    batch = dict(next(iter(loader)))
+
+    assert set(batch) == {"obs", "acts", "infos"}
+    batch_obs = batch["obs"]
+    if isinstance(obs, types.DictObs):
+        assert batch_obs == obs
+    else:
+        assert isinstance(batch_obs, np.ndarray)
+        np.testing.assert_array_equal(batch_obs, obs)
+    batch_acts = batch["acts"]
+    assert isinstance(batch_acts, th.Tensor)
+    np.testing.assert_array_equal(batch_acts.numpy(), acts)
+    assert batch["infos"] == infos.tolist()
+
+
 def test_make_data_loader():
     """Tests data loader produces same results for same input in different formats."""
     trajs = [

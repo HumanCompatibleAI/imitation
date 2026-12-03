@@ -460,6 +460,7 @@ def transitions_collate_fn(
         except the "infos" key. For "infos", we join all the info dicts into a
         list of dicts. (The default behavior would recursively collate every
         info dict into a single dict, which is incorrect.)
+        Batches of minimal transitions omit the "next_obs" field.
     """
     batch_acts_and_dones = [
         {k: np.array(v) for k, v in sample.items() if k in ["acts", "dones"]}
@@ -470,7 +471,10 @@ def transitions_collate_fn(
     assert isinstance(result, dict)
     result["infos"] = [sample["infos"] for sample in batch]
     result["obs"] = stack_maybe_dictobs([sample["obs"] for sample in batch])
-    result["next_obs"] = stack_maybe_dictobs([sample["next_obs"] for sample in batch])
+    if any("next_obs" in sample for sample in batch):
+        result["next_obs"] = stack_maybe_dictobs(
+            [sample["next_obs"] for sample in batch],
+        )
     return result
 
 
