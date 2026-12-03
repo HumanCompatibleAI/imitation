@@ -85,6 +85,33 @@ def test_make_data_loader_batch_size():
             base.make_data_loader(trans, batch_size=larger_bs)
 
 
+@pytest.mark.parametrize("dict_obs", [False, True])
+def test_make_data_loader_with_minimal_transitions(dict_obs: bool) -> None:
+    """Collate observations and actions from transitions without successor states."""
+    values = np.arange(6).reshape(3, 2)
+    obs: types.Observation = values
+    if dict_obs:
+        obs = types.DictObs({"position": values, "direction": np.arange(len(values))})
+    acts = np.array([0, 1, 0])
+    infos = np.array([{"left": True}, {}, {"right": False}])
+    transitions = types.TransitionsMinimal(obs=obs, acts=acts, infos=infos)
+
+    loader = base.make_data_loader(
+        transitions,
+        batch_size=len(transitions),
+        data_loader_kwargs={"shuffle": False},
+    )
+    batch = next(iter(loader))
+
+    assert set(batch) == {"obs", "acts", "infos"}
+    if isinstance(obs, types.DictObs):
+        assert batch["obs"] == obs
+    else:
+        np.testing.assert_array_equal(batch["obs"], obs)
+    np.testing.assert_array_equal(batch["acts"], acts)
+    assert batch["infos"] == infos.tolist()
+
+
 def test_make_data_loader():
     """Tests data loader produces same results for same input in different formats."""
     trajs = [
