@@ -101,14 +101,18 @@ def test_make_data_loader_with_minimal_transitions(dict_obs: bool) -> None:
         batch_size=len(transitions),
         data_loader_kwargs={"shuffle": False},
     )
-    batch = next(iter(loader))
+    batch = dict(next(iter(loader)))
 
     assert set(batch) == {"obs", "acts", "infos"}
+    batch_obs = batch["obs"]
     if isinstance(obs, types.DictObs):
-        assert batch["obs"] == obs
+        assert batch_obs == obs
     else:
-        np.testing.assert_array_equal(batch["obs"], obs)
-    np.testing.assert_array_equal(batch["acts"], acts)
+        assert isinstance(batch_obs, np.ndarray)
+        np.testing.assert_array_equal(batch_obs, obs)
+    batch_acts = batch["acts"]
+    assert isinstance(batch_acts, th.Tensor)
+    np.testing.assert_array_equal(batch_acts.numpy(), acts)
     assert batch["infos"] == infos.tolist()
 
 
